@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crossday</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="A calendar with marked age milestones. Tap a date to cross it out and tap again to undo. Jump between milestones from a list.">
+<style>
+:root{box-sizing:border-box;--bg:#f3f6fb;--card:#fff;--ink:#1d2440;--mute:#697089;--mark:#ffcf4a;--x:#c4314b;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a2e;--card:#1e2641;--ink:#eef0f8;--mute:#9aa1bd;--mark:#8a6a00;--x:#ff7b8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141a2e;--card:#1e2641;--ink:#eef0f8;--mute:#9aa1bd;--mark:#8a6a00;--x:#ff7b8f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:16px}
+h1,h2{font-family:Georgia,serif;margin:0}
+h1{font-size:1.5rem;margin-bottom:12px}
+h2{font-size:1.15rem;text-align:center;flex:1}
+nav{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+button{font:inherit;color:inherit;background:var(--card);border:0;border-radius:8px;cursor:pointer;min-height:40px;min-width:40px}
+button:focus-visible{outline:3px solid var(--x)}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.g span{color:var(--mute);font-size:.8rem}
+.d{aspect-ratio:1;min-width:0;position:relative}
+.m{background:var(--mark);font-weight:700}
+.c::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;font-size:1.9rem;color:var(--x)}
+p{min-height:2.8em;margin:10px 0}
+ul{list-style:none;padding:0}
+li button{width:100%;text-align:left;padding:8px 12px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+li small{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Crossday</h1>
+<nav><button id="py" aria-label="Previous year">«</button><button id="pm" aria-label="Previous month">‹</button><h2 id="t"></h2><button id="nm" aria-label="Next month">›</button><button id="ny" aria-label="Next year">»</button></nav>
+<div class="g" id="g"></div>
+<p id="n" aria-live="polite">Tap a date to cross it out. Tap again to undo.</p>
+<ul id="l"></ul>
+</main>
+<script>
+const M=[["2026-12-28","Turning 23","23 y"],["2028-06-28","+18 months","24 y 6 m"],["2029-09-23","+1000 days","25 y 8 m 26 d"],["2031-12-28","+5 years","28 y"],["2037-11-07","+10 y 10 m 10 d","33 y 10 m 10 d"],["2038-12-28","+12 years","35 y"],["2041-12-28","+15 years","38 y"],["2047-08-16","+19 y 19 m 19 d","43 y 7 m 19 d"],["2049-12-28","+23 years","46 y"],["2058-12-28","+32 years","55 y"],["2073-12-28","+47 years","70 y"]];
+const $=i=>document.getElementById(i);
+let X=new Set();try{X=new Set(JSON.parse(localStorage.getItem("x"))||[])}catch(e){}
+let y=2026,m=11;
+const key=d=>y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+const nice=k=>new Date(k+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+function draw(){
+$("t").textContent=new Date(y,m,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+const g=$("g");g.innerHTML="";
+for(const w of ["Su","Mo","Tu","We","Th","Fr","Sa"])g.insertAdjacentHTML("beforeend","<span>"+w+"</span>");
+for(let i=0;i<new Date(y,m,1).getDay();i++)g.append(document.createElement("i"));
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+const k=key(d),b=document.createElement("button"),f=M.find(a=>a[0]===k);
+b.textContent=d;b.className="d"+(f?" m":"")+(X.has(k)?" c":"");
+b.setAttribute("aria-label",nice(k)+(f?", "+f[1]:""));b.setAttribute("aria-pressed",X.has(k));
+b.onclick=()=>{X.has(k)?X.delete(k):X.add(k);try{localStorage.setItem("x",JSON.stringify([...X]))}catch(e){}
+b.classList.toggle("c");b.setAttribute("aria-pressed",X.has(k));
+$("n").textContent=nice(k)+(f?": "+f[1]+", age "+f[2]:"")};
+g.append(b)}}
+function go(n){const d=new Date(y,m+n,1);y=d.getFullYear();m=d.getMonth();draw()}
+$("pm").onclick=()=>go(-1);$("nm").onclick=()=>go(1);$("py").onclick=()=>go(-12);$("ny").onclick=()=>go(12);
+for(const [k,a,age] of M){const li=document.createElement("li"),b=document.createElement("button");
+b.innerHTML="<span>"+nice(k)+"<br><small>"+a+"</small></span><small>"+age+"</small>";
+b.onclick=()=>{y=+k.slice(0,4);m=+k.slice(5,7)-1;draw();$("n").textContent=nice(k)+": "+a+", age "+age;scrollTo(0,0)};
+li.append(b);$("l").append(li)}
+draw();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
